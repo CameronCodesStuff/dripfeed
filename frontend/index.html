@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DRIPFEED — automatic daily Reels</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#0b0b14;
+    --panel:#14141f;
+    --panel-2:#1b1b29;
+    --border:#26263a;
+    --text:#f1f0f5;
+    --text-muted:#8b8a9b;
+    --cyan:#5eead4;
+    --magenta:#ff3d8a;
+    --amber:#ffb020;
+    --danger:#ff5470;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(94,234,212,0.08), transparent),
+      radial-gradient(900px 500px at 100% 0%, rgba(255,61,138,0.08), transparent),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter', system-ui, sans-serif;
+    min-height:100vh;
+  }
+  .mono{font-family:'JetBrains Mono', monospace;}
+  h1,h2,h3,.display{font-family:'Space Grotesk', sans-serif;}
+  a{color:var(--cyan);}
+  button{font-family:inherit;cursor:pointer;}
+  input,select,textarea{font-family:inherit;}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:20px 28px;border-bottom:1px solid var(--border);
+  }
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-0.02em;}
+  .logo .dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),var(--magenta));}
+  .topbar-right{display:flex;align-items:center;gap:12px;}
+  .pill{
+    display:flex;align-items:center;gap:8px;
+    padding:7px 14px;border-radius:999px;border:1px solid var(--border);
+    font-size:13px;color:var(--text-muted);background:var(--panel);
+  }
+  .pill.on{color:var(--cyan);border-color:rgba(94,234,212,0.4);}
+
+  button.ghost{background:transparent;border:1px solid var(--border);color:var(--text-muted);padding:8px 14px;border-radius:10px;font-size:13px;transition:.15s;}
+  button.ghost:hover{border-color:var(--text-muted);color:var(--text);}
+  button.primary{
+    background:linear-gradient(135deg,var(--cyan),#3fd1c3);
+    color:#0b0b14;border:none;font-weight:600;padding:10px 18px;border-radius:10px;font-size:14px;
+    transition:.15s;
+  }
+  button.primary:hover{filter:brightness(1.08);}
+  button.primary:disabled{opacity:.5;cursor:not-allowed;}
+  button.danger{background:transparent;border:1px solid rgba(255,84,112,0.4);color:var(--danger);padding:8px 14px;border-radius:10px;font-size:13px;}
+
+  /* ---------- auth screen ---------- */
+  .auth-wrap{
+    min-height:calc(100vh - 73px);display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+  .auth-card{
+    width:100%;max-width:380px;background:var(--panel);border:1px solid var(--border);
+    border-radius:var(--radius);padding:32px;
+  }
+  .auth-card h1{font-size:26px;margin:0 0 6px;}
+  .auth-card p.sub{color:var(--text-muted);font-size:14px;margin:0 0 24px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em;}
+  .field input, .field select, .field textarea{
+    width:100%;background:var(--panel-2);border:1px solid var(--border);border-radius:9px;
+    padding:11px 12px;color:var(--text);font-size:14px;outline:none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{border-color:var(--cyan);}
+  .auth-toggle{text-align:center;margin-top:16px;font-size:13px;color:var(--text-muted);}
+  .auth-toggle button{background:none;border:none;color:var(--cyan);font-size:13px;padding:0;}
+  .error-msg{color:var(--danger);font-size:13px;margin-top:10px;}
+
+  /* ---------- app layout ---------- */
+  .app{max-width:1100px;margin:0 auto;padding:32px 24px 80px;}
+  .grid{display:grid;grid-template-columns:1fr 320px;gap:24px;}
+  @media (max-width:820px){.grid{grid-template-columns:1fr;}}
+
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:22px;}
+  .card + .card{margin-top:20px;}
+  .card h2{font-size:15px;margin:0 0 16px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);}
+
+  /* ---------- next-post countdown ---------- */
+  .countdown{
+    display:flex;align-items:baseline;justify-content:space-between;gap:16px;
+    background:var(--panel-2);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-bottom:20px;
+  }
+  .countdown .label{font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;}
+  .countdown .clock{font-size:28px;font-weight:600;color:var(--amber);letter-spacing:.02em;}
+  .countdown .status-dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);display:inline-block;margin-right:8px;box-shadow:0 0 8px var(--cyan);}
+
+  /* ---------- upload zone ---------- */
+  .dropzone{
+    border:1.5px dashed var(--border);border-radius:12px;padding:28px;text-align:center;
+    color:var(--text-muted);font-size:14px;transition:.15s;cursor:pointer;
+  }
+  .dropzone.drag{border-color:var(--cyan);color:var(--cyan);background:rgba(94,234,212,0.04);}
+  .dropzone strong{color:var(--text);}
+  #fileInput{display:none;}
+  .upload-progress{margin-top:12px;font-size:12px;color:var(--text-muted);}
+  .bar{height:4px;background:var(--panel-2);border-radius:4px;overflow:hidden;margin-top:6px;}
+  .bar-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--magenta));width:0%;transition:width .2s;}
+
+  /* ---------- film reel queue ---------- */
+  .reel{
+    position:relative;display:flex;gap:14px;overflow-x:auto;padding:18px 4px;
+    background:
+      repeating-linear-gradient(90deg, var(--panel-2) 0 10px, transparent 10px 24px) top / 100% 8px no-repeat,
+      repeating-linear-gradient(90deg, var(--panel-2) 0 10px, transparent 10px 24px) bottom / 100% 8px no-repeat;
+    margin-top:4px;
+  }
+  .reel-card{
+    flex:0 0 150px;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;
+    overflow:hidden;position:relative;
+  }
+  .reel-card.next{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber);}
+  .reel-thumb{width:100%;height:200px;object-fit:cover;background:#000;display:block;}
+  .reel-meta{padding:9px 10px;}
+  .reel-meta .idx{font-size:11px;color:var(--text-muted);}
+  .reel-status{
+    position:absolute;top:8px;left:8px;font-size:10px;padding:3px 8px;border-radius:999px;
+    text-transform:uppercase;letter-spacing:.04em;font-weight:600;
+  }
+  .reel-status.queued{background:rgba(94,234,212,0.15);color:var(--cyan);}
+  .reel-status.posted{background:rgba(255,176,32,0.15);color:var(--amber);}
+  .reel-status.failed{background:rgba(255,84,112,0.15);color:var(--danger);}
+  .reel-del{
+    position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;
+    background:rgba(0,0,0,0.55);color:#fff;border:none;font-size:13px;line-height:1;
+  }
+  .empty-note{color:var(--text-muted);font-size:13px;padding:8px 2px;}
+
+  .toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    background:var(--panel-2);border:1px solid var(--border);border-radius:10px;
+    padding:12px 18px;font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.4);z-index:50;
+  }
+  .toast.err{border-color:rgba(255,84,112,0.5);color:var(--danger);}
+  .hidden{display:none !important;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"><span class="dot"></span> DRIPFEED</div>
+  <div class="topbar-right" id="topbarRight"></div>
+</div>
+
+<!-- ===================== AUTH SCREEN ===================== -->
+<div class="auth-wrap" id="authScreen">
+  <div class="auth-card">
+    <h1 id="authTitle">Welcome back</h1>
+    <p class="sub" id="authSub">Sign in to manage your Reels queue.</p>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com" />
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="authPassword" autocomplete="current-password" placeholder="••••••••" />
+    </div>
+    <button class="primary" style="width:100%" id="authSubmit">Sign in</button>
+    <div class="error-msg hidden" id="authError"></div>
+    <div class="auth-toggle">
+      <span id="authToggleText">Don't have an account?</span>
+      <button id="authToggleBtn">Create one</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MAIN APP ===================== -->
+<div class="app hidden" id="appScreen">
+
+  <div class="countdown">
+    <div>
+      <div class="label">Next post</div>
+      <div class="clock mono"><span class="status-dot"></span><span id="countdownText">—</span></div>
+    </div>
+    <div style="text-align:right">
+      <div class="label">Posting to</div>
+      <div id="igHandleText" style="font-size:14px;margin-top:4px;">not connected</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Upload to queue</h2>
+        <div class="dropzone" id="dropzone">
+          <strong>Drop a video</strong> or click to browse<br/>
+          MP4/MOV, up to 300MB. Added to the back of the daily queue.
+        </div>
+        <input type="file" id="fileInput" accept="video/*" multiple />
+        <div class="upload-progress hidden" id="uploadProgress">
+          <span id="uploadLabel"></span>
+          <div class="bar"><div class="bar-fill" id="uploadBarFill"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Queue (<span id="queueCount">0</span>)</h2>
+        <div class="reel" id="reelStrip"></div>
+        <div class="empty-note hidden" id="emptyNote">No videos yet — upload one above to start the daily drip.</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Instagram</h2>
+        <div id="igConnectBlock"></div>
+      </div>
+
+      <div class="card">
+        <h2>Schedule</h2>
+        <div class="field">
+          <label>Post time (your local time)</label>
+          <input type="time" id="dailyPostTime" />
+        </div>
+        <div class="field">
+          <label>Timezone</label>
+          <select id="timezone"></select>
+        </div>
+        <div class="field">
+          <label>Account niche / topic</label>
+          <textarea id="niche" rows="3" placeholder="e.g. home espresso brewing tips"></textarea>
+        </div>
+        <button class="primary" style="width:100%" id="saveSettings">Save schedule</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toastHost"></div>
+
+<script type="module">
+// ============================================================
+// CONFIG — fill these in for your own Firebase project + Worker
+// ============================================================
+const firebaseConfig = {
+  apiKey: "YOUR_FIREBASE_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID",
+};
+const WORKER_URL = "https://dripfeed-worker.YOUR_SUBDOMAIN.workers.dev";
+// ============================================================
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword,
+  createUserWithEmailAndPassword, signOut,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, setDoc, collection, addDoc, deleteDoc,
+  onSnapshot, query, orderBy, serverTimestamp,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {
+  getStorage, ref, uploadBytesResumable, getDownloadURL,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const storage = getStorage(app);
+
+let currentUid = null;
+let unsubQueue = null;
+let unsubUser = null;
+let userData = {};
+
+// ---------------- toast ----------------
+function toast(msg, isErr = false) {
+  const el = document.createElement("div");
+  el.className = "toast" + (isErr ? " err" : "");
+  el.textContent = msg;
+  document.getElementById("toastHost").appendChild(el);
+  setTimeout(() => el.remove(), 4500);
+}
+
+// ---------------- timezone select ----------------
+function populateTimezones() {
+  const select = document.getElementById("timezone");
+  const zones = Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : ["UTC"];
+  const guess = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  select.innerHTML = zones.map((z) => `<option value="${z}">${z}</option>`).join("");
+  select.value = guess;
+}
+populateTimezones();
+
+// ---------------- auth screen ----------------
+let isSignup = false;
+const authTitle = document.getElementById("authTitle");
+const authSub = document.getElementById("authSub");
+const authSubmit = document.getElementById("authSubmit");
+const authToggleText = document.getElementById("authToggleText");
+const authToggleBtn = document.getElementById("authToggleBtn");
+const authError = document.getElementById("authError");
+
+function renderAuthMode() {
+  authTitle.textContent = isSignup ? "Create your account" : "Welcome back";
+  authSub.textContent = isSignup
+    ? "Start drip-feeding your queue to Instagram."
+    : "Sign in to manage your Reels queue.";
+  authSubmit.textContent = isSignup ? "Create account" : "Sign in";
+  authToggleText.textContent = isSignup ? "Already have an account?" : "Don't have an account?";
+  authToggleBtn.textContent = isSignup ? "Sign in" : "Create one";
+  authError.classList.add("hidden");
+}
+authToggleBtn.addEventListener("click", () => { isSignup = !isSignup; renderAuthMode(); });
+renderAuthMode();
+
+authSubmit.addEventListener("click", async () => {
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  authError.classList.add("hidden");
+  authSubmit.disabled = true;
+  try {
+    if (isSignup) {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      await setDoc(doc(db, "users", cred.user.uid), {
+        email, dailyPostTime: "09:00",
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        niche: "", igConnected: false,
+      }, { merge: true });
+    } else {
+      await signInWithEmailAndPassword(auth, email, password);
+    }
+  } catch (e) {
+    authError.textContent = e.message.replace("Firebase: ", "");
+    authError.classList.remove("hidden");
+  }
+  authSubmit.disabled = false;
+});
+
+// ---------------- top bar / sign out ----------------
+function renderTopbar(signedIn) {
+  const el = document.getElementById("topbarRight");
+  if (!signedIn) { el.innerHTML = ""; return; }
+  el.innerHTML = `
+    <span class="pill ${userData.igConnected ? "on" : ""}" id="igStatusPill">
+      ${userData.igConnected ? "● connected" : "○ not connected"}
+    </span>
+    <button class="ghost" id="signOutBtn">Sign out</button>
+  `;
+  document.getElementById("signOutBtn").addEventListener("click", () => signOut(auth));
+}
+
+// ---------------- auth state ----------------
+onAuthStateChanged(auth, async (user) => {
+  if (unsubQueue) unsubQueue();
+  if (unsubUser) unsubUser();
+
+  if (!user) {
+    currentUid = null;
+    document.getElementById("authScreen").classList.remove("hidden");
+    document.getElementById("appScreen").classList.add("hidden");
+    renderTopbar(false);
+    return;
+  }
+
+  currentUid = user.uid;
+  document.getElementById("authScreen").classList.add("hidden");
+  document.getElementById("appScreen").classList.remove("hidden");
+
+  unsubUser = onSnapshot(doc(db, "users", user.uid), (snap) => {
+    userData = snap.data() || {};
+    renderTopbar(true);
+    renderSettings();
+    renderIgBlock();
+    renderCountdown();
+  });
+
+  unsubQueue = onSnapshot(
+    query(collection(db, "users", user.uid, "queue"), orderBy("uploadedAt", "asc")),
+    (snap) => renderQueue(snap.docs)
+  );
+
+  // Handle redirect back from the Instagram connect flow
+  const params = new URLSearchParams(location.search);
+  if (params.get("instagram") === "connected") {
+    toast("Instagram connected.");
+    history.replaceState({}, "", location.pathname);
+  } else if (params.get("instagram") === "error") {
+    toast("Instagram connection failed: " + (params.get("reason") || "unknown error"), true);
+    history.replaceState({}, "", location.pathname);
+  }
+});
+
+// ---------------- settings ----------------
+function renderSettings() {
+  document.getElementById("dailyPostTime").value = userData.dailyPostTime || "09:00";
+  document.getElementById("timezone").value = userData.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  document.getElementById("niche").value = userData.niche || "";
+}
+
+document.getElementById("saveSettings").addEventListener("click", async () => {
+  const dailyPostTime = document.getElementById("dailyPostTime").value || "09:00";
+  const timezone = document.getElementById("timezone").value;
+  const niche = document.getElementById("niche").value.trim();
+  await setDoc(doc(db, "users", currentUid), { dailyPostTime, timezone, niche }, { merge: true });
+  toast("Schedule saved.");
+});
+
+// ---------------- Instagram connect ----------------
+function renderIgBlock() {
+  const el = document.getElementById("igConnectBlock");
+  document.getElementById("igHandleText").textContent = userData.igConnected
+    ? ("@" + (userData.igUsername || "connected"))
+    : "not connected";
+
+  if (userData.igConnected) {
+    el.innerHTML = `
+      <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">
+        Connected as <strong style="color:var(--text)">@${userData.igUsername || "your account"}</strong>
+      </p>
+      <button class="danger" id="disconnectIg" style="width:100%">Disconnect</button>
+    `;
+    document.getElementById("disconnectIg").addEventListener("click", disconnectInstagram);
+  } else {
+    el.innerHTML = `
+      <p style="font-size:13px;color:var(--text-muted);margin:0 0 14px;">
+        Connect an Instagram professional account so DRIPFEED can publish Reels on your behalf.
+      </p>
+      <button class="primary" id="connectIg" style="width:100%">Connect Instagram</button>
+    `;
+    document.getElementById("connectIg").addEventListener("click", connectInstagram);
+  }
+}
+
+async function connectInstagram() {
+  try {
+    const idToken = await auth.currentUser.getIdToken();
+    const res = await fetch(`${WORKER_URL}/api/connect-instagram`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not start connection");
+    location.href = data.redirectUrl;
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function disconnectInstagram() {
+  try {
+    const idToken = await auth.currentUser.getIdToken();
+    await fetch(`${WORKER_URL}/api/disconnect-instagram`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    toast("Instagram disconnected.");
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+// ---------------- countdown ----------------
+function renderCountdown() {
+  const target = userData.nextPostAt ? userData.nextPostAt.toDate() : null;
+  const textEl = document.getElementById("countdownText");
+  if (!target || !userData.igConnected) {
+    textEl.textContent = userData.igConnected ? "scheduling…" : "connect Instagram to start";
+    return;
+  }
+  function tick() {
+    const diff = target.getTime() - Date.now();
+    if (diff <= 0) { textEl.textContent = "posting now…"; return; }
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    textEl.textContent = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+  tick();
+  if (window.__countdownInterval) clearInterval(window.__countdownInterval);
+  window.__countdownInterval = setInterval(tick, 1000);
+}
+
+// ---------------- upload ----------------
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+dropzone.addEventListener("click", () => fileInput.click());
+["dragenter", "dragover"].forEach((ev) =>
+  dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add("drag"); })
+);
+["dragleave", "drop"].forEach((ev) =>
+  dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove("drag"); })
+);
+dropzone.addEventListener("drop", (e) => handleFiles(e.dataTransfer.files));
+fileInput.addEventListener("change", (e) => handleFiles(e.target.files));
+
+async function handleFiles(fileList) {
+  for (const file of Array.from(fileList)) {
+    await uploadOne(file);
+  }
+  fileInput.value = "";
+}
+
+function uploadOne(file) {
+  return new Promise((resolve) => {
+    const progressWrap = document.getElementById("uploadProgress");
+    const label = document.getElementById("uploadLabel");
+    const fill = document.getElementById("uploadBarFill");
+    progressWrap.classList.remove("hidden");
+    label.textContent = `Uploading ${file.name}…`;
+    fill.style.width = "0%";
+
+    const path = `videos/${currentUid}/${Date.now()}-${file.name}`;
+    const storageRef = ref(storage, path);
+    const task = uploadBytesResumable(storageRef, file, { contentType: file.type });
+
+    task.on("state_changed",
+      (snap) => {
+        const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
+        fill.style.width = pct + "%";
+      },
+      (err) => { toast(err.message, true); progressWrap.classList.add("hidden"); resolve(); },
+      async () => {
+        const downloadUrl = await getDownloadURL(task.snapshot.ref);
+        await addDoc(collection(db, "users", currentUid, "queue"), {
+          fileName: file.name,
+          storagePath: path,
+          downloadUrl,
+          status: "queued",
+          uploadedAt: serverTimestamp(),
+          note: "",
+        });
+        progressWrap.classList.add("hidden");
+        toast(`${file.name} added to queue.`);
+        resolve();
+      }
+    );
+  });
+}
+
+// ---------------- queue / film reel ----------------
+function renderQueue(docs) {
+  const strip = document.getElementById("reelStrip");
+  const emptyNote = document.getElementById("emptyNote");
+  document.getElementById("queueCount").textContent = docs.length;
+
+  if (docs.length === 0) {
+    strip.innerHTML = "";
+    emptyNote.classList.remove("hidden");
+    return;
+  }
+  emptyNote.classList.add("hidden");
+
+  const firstQueuedId = docs.find((d) => d.data().status === "queued")?.id;
+
+  strip.innerHTML = docs.map((d, i) => {
+    const data = d.data();
+    const isNext = d.id === firstQueuedId;
+    return `
+      <div class="reel-card ${isNext ? "next" : ""}">
+        <span class="reel-status ${data.status}">${isNext && data.status === "queued" ? "next up" : data.status}</span>
+        ${data.status === "queued" ? `<button class="reel-del" data-id="${d.id}" title="Remove">×</button>` : ""}
+        <video class="reel-thumb" src="${data.downloadUrl}#t=0.5" preload="metadata" muted></video>
+        <div class="reel-meta">
+          <div class="idx mono">#${i + 1}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  strip.querySelectorAll(".reel-del").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      await deleteDoc(doc(db, "users", currentUid, "queue", btn.dataset.id));
+    });
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+
+      // Users can edit their own settings, but not the fields the Worker
+      // owns (connection state, scheduling cursor).
+      allow update: if request.auth != null && request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['dailyPostTime', 'timezone', 'niche', 'email']);
+
+      allow create: if request.auth != null && request.auth.uid == uid;
+
+      match /queue/{videoId} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+
+        // Users can add videos and can only delete/edit their own queued
+        // (not-yet-posted) items - once the Worker marks something posted or
+        // failed, the record becomes read-only history.
+        allow create: if request.auth != null && request.auth.uid == uid &&
+          request.resource.data.status == 'queued';
+
+        allow update, delete: if request.auth != null && request.auth.uid == uid &&
+          resource.data.status == 'queued';
+      }
+    }
+  }
+}
